@@ -1150,7 +1150,8 @@ export const XiaoyiWorkAuthPlugin = async (input) => {
           /* ignore */
         }
         // 403 在 HAG 常是权限/灰度/风控/参数拒绝，不等于登录失效；只有 401 才标 expired
-        const authFailed = res.status === 401
+        const isHtml = /<!doctype html|<html/i.test(text)
+        const authFailed = res.status === 401 && !isHtml
         const payload =
           text ||
           JSON.stringify({ error: { message: `小艺Work 上游 ${res.status}`, type: authFailed ? 'authentication_error' : 'upstream_error' } })
@@ -1159,6 +1160,11 @@ export const XiaoyiWorkAuthPlugin = async (input) => {
           headers: { 'content-type': res.headers.get('content-type') || 'application/json' },
         })
         if (authFailed) out.headers.set('X-Magpie-Sign-In', 'expired')
+        else out.headers.set('X-Magpie-Sign-In', 'kept')
+        if (res.status === 429) {
+          const ra = res.headers.get('retry-after')
+          out.headers.set('retry-after', ra && Number(ra) > 0 ? ra : '3600')
+        }
         return out
       }
 
